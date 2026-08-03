@@ -1,0 +1,2 @@
+name_prefix   = "tf05-compound-risk"
+instance_type = "t3.micro"

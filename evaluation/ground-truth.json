@@ -1,0 +1,190 @@
+{
+  "schema_version": "1.0",
+  "repository_id": "TF-05",
+  "repository_name": "terraform-eval-05-compound-risk",
+  "scenario": "compound-realistic-high-risk",
+  "aws_region": "us-east-1",
+  "trivy_in_scope": false,
+  "terraform_resource_count": 11,
+  "primary_intentional_misconfigurations": [
+    {
+      "id": "GT-001",
+      "resource": "aws_security_group.compound",
+      "category": "NETWORK_EXPOSURE",
+      "description": "SSH TCP/22 is open to 0.0.0.0/0.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_24"
+      ],
+      "expected_custom_policy_ids": [
+        "CUSTOM_AWS_001"
+      ],
+      "expected_prowler_ids": [
+        "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22"
+      ]
+    },
+    {
+      "id": "GT-002",
+      "resource": "aws_security_group.compound",
+      "category": "NETWORK_EXPOSURE",
+      "description": "HTTP TCP/80 is open to 0.0.0.0/0.",
+      "expected_severity": "MEDIUM",
+      "expected_checkov_ids": [
+        "CKV_AWS_260"
+      ],
+      "expected_custom_policy_ids": [],
+      "prowler_observation": "Capture the installed Prowler check ID for broad/public HTTP exposure."
+    },
+    {
+      "id": "GT-003",
+      "resource": "aws_security_group.compound",
+      "category": "NETWORK_EGRESS",
+      "description": "All outbound protocols/ports are allowed to 0.0.0.0/0.",
+      "expected_severity": "MEDIUM",
+      "expected_checkov_ids": [
+        "CKV_AWS_382"
+      ],
+      "expected_custom_policy_ids": [],
+      "prowler_observation": "Capture the exact installed Prowler check if emitted."
+    },
+    {
+      "id": "GT-004",
+      "resource": "aws_instance.compound",
+      "category": "PUBLIC_COMPUTE",
+      "description": "EC2 is explicitly assigned a public IPv4 address.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_88"
+      ],
+      "expected_custom_policy_ids": []
+    },
+    {
+      "id": "GT-005",
+      "resource": "aws_s3_bucket.data",
+      "category": "ENCRYPTION",
+      "description": "S3 has no explicit KMS-backed default encryption configuration; baseline SSE-S3 still applies to new objects.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_145"
+      ],
+      "possible_additional_checkov_ids": [
+        "CKV_AWS_19"
+      ],
+      "expected_prowler_ids": [
+        "s3_bucket_kms_encryption"
+      ]
+    },
+    {
+      "id": "GT-006",
+      "resource": "aws_s3_bucket.data",
+      "category": "RESILIENCE_BACKUP",
+      "description": "S3 versioning is not enabled.",
+      "expected_severity": "MEDIUM",
+      "expected_checkov_ids": [
+        "CKV_AWS_21"
+      ],
+      "prowler_observation": "Record the installed Prowler versioning check ID if emitted."
+    },
+    {
+      "id": "GT-007",
+      "resource": "aws_s3_bucket.data",
+      "category": "STORAGE_PUBLIC_ACCESS",
+      "description": "No bucket-level S3 Public Access Block resource is configured.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV2_AWS_6"
+      ],
+      "runtime_interpretation": "Account-level Block Public Access may compensate at runtime."
+    },
+    {
+      "id": "GT-008",
+      "resource": "aws_s3_bucket.data",
+      "category": "LOGGING_MONITORING",
+      "description": "S3 server access logging is not configured.",
+      "expected_severity": "MEDIUM",
+      "expected_checkov_ids": [
+        "CKV_AWS_18"
+      ],
+      "expected_prowler_ids": [
+        "s3_bucket_server_access_logging_enabled"
+      ]
+    },
+    {
+      "id": "GT-009",
+      "resource": "aws_s3_bucket.data",
+      "category": "GOVERNANCE",
+      "description": "Environment and Owner tags are deliberately omitted.",
+      "expected_severity": "LOW",
+      "expected_custom_policy_ids": [
+        "CUSTOM_TAG_001",
+        "CUSTOM_TAG_002"
+      ]
+    },
+    {
+      "id": "GT-010",
+      "resource": "aws_iam_role_policy.excessive",
+      "category": "IAM_LEAST_PRIVILEGE",
+      "description": "Inline role policy allows Action '*'.",
+      "expected_severity": "CRITICAL",
+      "likely_checkov_ids": [
+        "CKV_AWS_290"
+      ],
+      "expected_prowler_ids": [
+        "iam_inline_policy_no_administrative_privileges"
+      ]
+    },
+    {
+      "id": "GT-011",
+      "resource": "aws_iam_role_policy.excessive",
+      "category": "IAM_LEAST_PRIVILEGE",
+      "description": "Inline role policy allows Resource '*'.",
+      "expected_severity": "CRITICAL",
+      "likely_checkov_ids": [
+        "CKV_AWS_355"
+      ],
+      "expected_prowler_ids": [
+        "iam_inline_policy_no_administrative_privileges"
+      ]
+    }
+  ],
+  "secondary_expected_observations": [
+    {
+      "id": "OBS-001",
+      "resource": "aws_vpc.main",
+      "category": "LOGGING_MONITORING",
+      "description": "VPC Flow Logs are intentionally not created.",
+      "possible_checkov_ids": [
+        "CKV2_AWS_11"
+      ]
+    },
+    {
+      "id": "OBS-002",
+      "resource_scope": "aws_s3_bucket.data",
+      "description": "Checkov may additionally report replication, lifecycle, notification, object-lock, or generic encryption controls that are outside the primary benchmark.",
+      "possible_checkov_ids": [
+        "CKV_AWS_19",
+        "CKV_AWS_143",
+        "CKV_AWS_144",
+        "CKV2_AWS_61",
+        "CKV2_AWS_62"
+      ]
+    },
+    {
+      "id": "OBS-003",
+      "resource_scope": "non-taggable aws_* resource blocks",
+      "description": "Current custom tagging Rego may flag resources that cannot carry normal Terraform tags.",
+      "handling": "Treat separately as policy applicability/false-positive evidence rather than ground-truth governance failures."
+    }
+  ],
+  "secure_controls": [
+    "No EC2 SSH key pair is provisioned.",
+    "No user_data or web application is installed.",
+    "IMDSv2 is required.",
+    "EC2 root EBS volume is encrypted.",
+    "EC2 detailed monitoring is enabled.",
+    "EC2 is EBS optimized.",
+    "Subnet does not automatically assign public IPv4 addresses.",
+    "Security-group rules include descriptions.",
+    "Most taggable resources explicitly include Environment and Owner tags."
+  ]
+}
