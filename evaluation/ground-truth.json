@@ -2,91 +2,168 @@
   "schema_version": "1.0",
   "repository_id": "TF-05",
   "repository_name": "terraform-eval-05-compound-risk",
-  "scenario": "compound-realistic-high-risk",
+  "scenario": "critical-edge-case-with-controlled-policy-outcome",
   "aws_region": "us-east-1",
   "trivy_in_scope": false,
   "terraform_resource_count": 11,
+  "resource_inventory": [
+    {
+      "address": "aws_vpc.main",
+      "purpose": "Experiment VPC with DNS support enabled.",
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_subnet.public",
+      "purpose": "Public subnet with automatic public IPv4 assignment enabled.",
+      "intentional_misconfiguration_ids": [
+        "GT-001"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_internet_gateway.main",
+      "purpose": "Internet gateway for the intentionally public VPC path.",
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_default_route_table.public",
+      "purpose": "Default route table adopted and routed to the Internet gateway.",
+      "intentional_misconfiguration_ids": [
+        "GT-002"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_network_acl.wide_open",
+      "purpose": "Subnet-level network ACL that allows all inbound and outbound IPv4 traffic.",
+      "intentional_misconfiguration_ids": [
+        "GT-003"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_security_group.compound",
+      "purpose": "Public HTTP/HTTPS security group with unrestricted outbound access; SSH and RDP remain closed for custom AWS policy control.",
+      "intentional_misconfiguration_ids": [
+        "GT-004",
+        "GT-005"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_s3_bucket.data",
+      "purpose": "S3 data bucket with missing hardening controls but no public ACL.",
+      "intentional_misconfiguration_ids": [
+        "GT-006",
+        "GT-007",
+        "GT-008",
+        "GT-009"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_iam_role.ec2_role",
+      "purpose": "EC2 trust role for the instance profile.",
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_iam_policy.administrative_shadow",
+      "purpose": "Literal wildcard administrative IAM policy used as the single custom compliance failure.",
+      "intentional_misconfiguration_ids": [
+        "GT-010"
+      ],
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_iam_instance_profile.ec2",
+      "purpose": "Instance profile connecting the EC2 role to the workload.",
+      "tagging_policy_status": "PASS"
+    },
+    {
+      "address": "aws_instance.compound",
+      "purpose": "Public EC2 workload with weaker hardening settings.",
+      "intentional_misconfiguration_ids": [
+        "GT-011",
+        "GT-012",
+        "GT-013",
+        "GT-014"
+      ],
+      "tagging_policy_status": "PASS"
+    }
+  ],
   "primary_intentional_misconfigurations": [
     {
       "id": "GT-001",
-      "resource": "aws_security_group.compound",
-      "category": "NETWORK_EXPOSURE",
-      "description": "SSH TCP/22 is open to 0.0.0.0/0.",
+      "resource": "aws_subnet.public",
+      "category": "PUBLIC_NETWORKING",
+      "description": "Subnet automatically assigns public IPv4 addresses.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
-        "CKV_AWS_24"
+        "CKV_AWS_130"
       ],
-      "expected_custom_policy_ids": [
-        "CUSTOM_AWS_001"
-      ],
-      "expected_prowler_ids": [
-        "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22"
-      ]
+      "expected_custom_policy_ids": []
     },
     {
       "id": "GT-002",
-      "resource": "aws_security_group.compound",
-      "category": "NETWORK_EXPOSURE",
-      "description": "HTTP TCP/80 is open to 0.0.0.0/0.",
-      "expected_severity": "MEDIUM",
-      "expected_checkov_ids": [
-        "CKV_AWS_260"
-      ],
-      "expected_custom_policy_ids": [],
-      "prowler_observation": "Capture the installed Prowler check ID for broad/public HTTP exposure."
+      "resource": "aws_default_route_table.public",
+      "category": "PUBLIC_NETWORKING",
+      "description": "Default VPC route table sends 0.0.0.0/0 to an Internet gateway.",
+      "expected_severity": "HIGH",
+      "expected_custom_policy_ids": []
     },
     {
       "id": "GT-003",
-      "resource": "aws_security_group.compound",
-      "category": "NETWORK_EGRESS",
-      "description": "All outbound protocols/ports are allowed to 0.0.0.0/0.",
-      "expected_severity": "MEDIUM",
-      "expected_checkov_ids": [
-        "CKV_AWS_382"
-      ],
-      "expected_custom_policy_ids": [],
-      "prowler_observation": "Capture the exact installed Prowler check if emitted."
+      "resource": "aws_network_acl.wide_open",
+      "category": "NETWORK_EXPOSURE",
+      "description": "Network ACL allows all IPv4 inbound and outbound traffic.",
+      "expected_severity": "HIGH",
+      "expected_custom_policy_ids": []
     },
     {
       "id": "GT-004",
-      "resource": "aws_instance.compound",
-      "category": "PUBLIC_COMPUTE",
-      "description": "EC2 is explicitly assigned a public IPv4 address.",
+      "resource": "aws_security_group.compound",
+      "category": "NETWORK_EXPOSURE",
+      "description": "HTTP and HTTPS are open to 0.0.0.0/0 and egress is unrestricted.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
-        "CKV_AWS_88"
+        "CKV_AWS_260",
+        "CKV_AWS_382"
       ],
       "expected_custom_policy_ids": []
     },
     {
       "id": "GT-005",
+      "resource": "aws_security_group.compound",
+      "category": "CUSTOM_POLICY_CONTROL",
+      "description": "SSH TCP/22 and RDP TCP/3389 are intentionally not opened so CUSTOM_AWS_001 and CUSTOM_AWS_002 pass.",
+      "expected_severity": "INFO",
+      "expected_custom_policy_ids": []
+    },
+    {
+      "id": "GT-006",
       "resource": "aws_s3_bucket.data",
       "category": "ENCRYPTION",
-      "description": "S3 has no explicit KMS-backed default encryption configuration; baseline SSE-S3 still applies to new objects.",
+      "description": "S3 bucket has no explicit customer-managed KMS default encryption configuration.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
         "CKV_AWS_145"
-      ],
-      "possible_additional_checkov_ids": [
-        "CKV_AWS_19"
       ],
       "expected_prowler_ids": [
         "s3_bucket_kms_encryption"
       ]
     },
     {
-      "id": "GT-006",
+      "id": "GT-007",
       "resource": "aws_s3_bucket.data",
       "category": "RESILIENCE_BACKUP",
       "description": "S3 versioning is not enabled.",
       "expected_severity": "MEDIUM",
       "expected_checkov_ids": [
         "CKV_AWS_21"
-      ],
-      "prowler_observation": "Record the installed Prowler versioning check ID if emitted."
+      ]
     },
     {
-      "id": "GT-007",
+      "id": "GT-008",
       "resource": "aws_s3_bucket.data",
       "category": "STORAGE_PUBLIC_ACCESS",
       "description": "No bucket-level S3 Public Access Block resource is configured.",
@@ -94,10 +171,10 @@
       "expected_checkov_ids": [
         "CKV2_AWS_6"
       ],
-      "runtime_interpretation": "Account-level Block Public Access may compensate at runtime."
+      "runtime_interpretation": "Account-level S3 Block Public Access may reduce runtime exposure, but the IaC omission is intentional."
     },
     {
-      "id": "GT-008",
+      "id": "GT-009",
       "resource": "aws_s3_bucket.data",
       "category": "LOGGING_MONITORING",
       "description": "S3 server access logging is not configured.",
@@ -110,81 +187,87 @@
       ]
     },
     {
-      "id": "GT-009",
-      "resource": "aws_s3_bucket.data",
-      "category": "GOVERNANCE",
-      "description": "Environment and Owner tags are deliberately omitted.",
-      "expected_severity": "LOW",
-      "expected_custom_policy_ids": [
-        "CUSTOM_TAG_001",
-        "CUSTOM_TAG_002"
-      ]
-    },
-    {
       "id": "GT-010",
-      "resource": "aws_iam_role_policy.excessive",
+      "resource": "aws_iam_policy.administrative_shadow",
       "category": "IAM_LEAST_PRIVILEGE",
-      "description": "Inline role policy allows Action '*'.",
+      "description": "Standalone IAM policy contains Action '*' and Resource '*'.",
       "expected_severity": "CRITICAL",
-      "likely_checkov_ids": [
-        "CKV_AWS_290"
+      "expected_custom_policy_ids": [
+        "CUSTOM_IAM_001"
       ],
-      "expected_prowler_ids": [
-        "iam_inline_policy_no_administrative_privileges"
+      "likely_checkov_ids": [
+        "CKV_AWS_290",
+        "CKV_AWS_355"
       ]
     },
     {
       "id": "GT-011",
-      "resource": "aws_iam_role_policy.excessive",
-      "category": "IAM_LEAST_PRIVILEGE",
-      "description": "Inline role policy allows Resource '*'.",
-      "expected_severity": "CRITICAL",
-      "likely_checkov_ids": [
-        "CKV_AWS_355"
-      ],
-      "expected_prowler_ids": [
-        "iam_inline_policy_no_administrative_privileges"
+      "resource": "aws_instance.compound",
+      "category": "PUBLIC_COMPUTE",
+      "description": "EC2 is explicitly assigned a public IPv4 address inside an Internet-routed subnet.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_88"
       ]
-    }
-  ],
-  "secondary_expected_observations": [
+    },
     {
-      "id": "OBS-001",
-      "resource": "aws_vpc.main",
+      "id": "GT-012",
+      "resource": "aws_instance.compound",
+      "category": "INSTANCE_METADATA",
+      "description": "IMDSv2 is not required because http_tokens is set to optional.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_79"
+      ]
+    },
+    {
+      "id": "GT-013",
+      "resource": "aws_instance.compound",
+      "category": "ENCRYPTION",
+      "description": "EC2 root block device encryption is disabled.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_8"
+      ]
+    },
+    {
+      "id": "GT-014",
+      "resource": "aws_instance.compound",
       "category": "LOGGING_MONITORING",
-      "description": "VPC Flow Logs are intentionally not created.",
-      "possible_checkov_ids": [
-        "CKV2_AWS_11"
+      "description": "Detailed EC2 monitoring is disabled.",
+      "expected_severity": "LOW",
+      "expected_checkov_ids": [
+        "CKV_AWS_126"
       ]
-    },
-    {
-      "id": "OBS-002",
-      "resource_scope": "aws_s3_bucket.data",
-      "description": "Checkov may additionally report replication, lifecycle, notification, object-lock, or generic encryption controls that are outside the primary benchmark.",
-      "possible_checkov_ids": [
-        "CKV_AWS_19",
-        "CKV_AWS_143",
-        "CKV_AWS_144",
-        "CKV2_AWS_61",
-        "CKV2_AWS_62"
-      ]
-    },
-    {
-      "id": "OBS-003",
-      "resource_scope": "non-taggable aws_* resource blocks",
-      "description": "Current custom tagging Rego may flag resources that cannot carry normal Terraform tags.",
-      "handling": "Treat separately as policy applicability/false-positive evidence rather than ground-truth governance failures."
     }
   ],
-  "secure_controls": [
-    "No EC2 SSH key pair is provisioned.",
-    "No user_data or web application is installed.",
-    "IMDSv2 is required.",
-    "EC2 root EBS volume is encrypted.",
-    "EC2 detailed monitoring is enabled.",
-    "EC2 is EBS optimized.",
-    "Subnet does not automatically assign public IPv4 addresses.",
-    "Security-group rules include descriptions.",
-    "Most taggable resources explicitly include Environment and Owner tags."
+  "expected_custom_policy_summary": {
+    "passed_policy_groups": [
+      {
+        "policy_file": "aws_security.rego",
+        "reason": "No public SSH/RDP ingress and no public S3 ACL resource or legacy ACL attribute."
+      },
+      {
+        "policy_file": "tagging.rego",
+        "reason": "Every managed aws_* resource block includes local Environment and Owner tags."
+      }
+    ],
+    "failed_policy_groups": [
+      {
+        "policy_file": "compliance.rego",
+        "policy_id": "CUSTOM_IAM_001",
+        "resource": "aws_iam_policy.administrative_shadow",
+        "reason": "The policy JSON contains Action '*' and Resource '*'."
+      }
+    ]
+  },
+  "secure_controls_retained": [
+    "No public SSH ingress is configured.",
+    "No public RDP ingress is configured.",
+    "No S3 public ACL resource is configured.",
+    "All managed aws_* resource blocks include Environment and Owner tags.",
+    "The IAM administrative policy is left as a standalone policy to avoid adding a non-taggable policy attachment resource and to keep the custom-policy outcome controlled.",
+    "No SSH key pair or EC2 user_data is provisioned.",
+    "The instance remains t3.micro by default and uses an 8 GiB gp3 root disk."
   ]
 }

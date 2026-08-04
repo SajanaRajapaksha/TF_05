@@ -19,3 +19,15 @@ variable "instance_type" {
     error_message = "Use t3.micro or t2.micro for the controlled low-cost experiment."
   }
 }
+
+variable "environment" {
+  description = "Environment tag value used by the custom tagging policy."
+  type        = string
+  default     = "research"
+}
+
+variable "owner" {
+  description = "Owner tag value used by the custom tagging policy."
+  type        = string
+  default     = "MScResearch"
+}

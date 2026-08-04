@@ -4,10 +4,12 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project   = "MSc-IaC-Security-Evaluation"
-      Scenario  = "TF-05"
-      ManagedBy = "Terraform"
-      Purpose   = "ControlledSecurityResearch"
+      Project     = "MSc-IaC-Security-Evaluation"
+      Scenario    = "TF-05"
+      ManagedBy   = "Terraform"
+      Purpose     = "ControlledSecurityResearch"
+      Environment = "research"
+      Owner       = "MScResearch"
     }
   }
 }

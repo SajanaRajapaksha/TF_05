@@ -1,46 +1,70 @@
 # TF-05 Scenario Definition
 
-## Research question
+## Research Question
 
-Can the framework preserve and explain the relationship between multiple
-security weaknesses that coexist in one deployable cloud configuration?
+Can the framework handle a deliberately worse Terraform repository where many
+critical or high-impact IaC weaknesses exist, while custom policy validation is
+controlled to exactly **2 passed policy groups** and **1 failed policy group**?
 
-## Compound-risk dimensions
+## Resource Inventory
 
-- network exposure;
-- public compute reachability;
-- excessive IAM privilege;
-- weak storage protection;
-- inadequate monitoring/forensic visibility; and
-- governance/tagging violations.
+The scenario keeps **11 AWS resources**:
 
-## Controlled secure controls
+| # | Resource | Security role in scenario |
+|---|---|---|
+| 1 | `aws_vpc.main` | base VPC |
+| 2 | `aws_subnet.public` | public-IP-on-launch subnet |
+| 3 | `aws_internet_gateway.main` | Internet path |
+| 4 | `aws_default_route_table.public` | default route to Internet |
+| 5 | `aws_network_acl.wide_open` | all IPv4 ingress/egress |
+| 6 | `aws_security_group.compound` | public HTTP/HTTPS and all egress |
+| 7 | `aws_s3_bucket.data` | missing S3 hardening controls |
+| 8 | `aws_iam_role.ec2_role` | EC2 trust role |
+| 9 | `aws_iam_policy.administrative_shadow` | wildcard admin policy |
+| 10 | `aws_iam_instance_profile.ec2` | EC2 profile |
+| 11 | `aws_instance.compound` | public instance with reduced hardening |
 
-EC2 disk encryption, IMDSv2, detailed monitoring, EBS optimization, subnet
-public-IP defaults, and rule descriptions remain secure.
+## Expected Misconfigurations
 
-## Primary comparison
+Primary expected misconfigurations:
 
-TF-05 should be compared with TF-01 through TF-04 to determine whether:
+- public subnet auto-assigns IPv4 addresses;
+- default route table sends traffic to an Internet gateway;
+- network ACL allows all inbound and outbound IPv4 traffic;
+- security group allows public HTTP/HTTPS and unrestricted egress;
+- S3 bucket lacks explicit KMS encryption, versioning, Public Access Block, and server access logging;
+- IAM policy grants `Action = "*"` and `Resource = "*"`;
+- EC2 instance has a public IPv4 address, optional IMDSv2, unencrypted root EBS, and disabled detailed monitoring.
 
-- finding count increases;
-- severity shifts upward;
-- pre-deployment security score decreases;
-- runtime findings confirm source-level weaknesses;
-- the score model responds more strongly to combined HIGH/CRITICAL findings;
-- cleanup remains reliable as resource count and dependency depth increase.
+## Expected Custom Policy Outcome
 
-## Repetition
+Expected custom policy result:
 
-Recommended: 3 independent runs using distinct SCAN_ID values.
+- PASS: `aws_security.rego`
+- PASS: `tagging.rego`
+- FAIL: `compliance.rego`
 
-## Important runtime interpretation
+The failure should map to `CUSTOM_IAM_001` on
+`aws_iam_policy.administrative_shadow`.
 
-The EC2 instance has a public IPv4 address and an Internet route, so its
-security-group exposure is not merely theoretical. However, the repository does
-not provision an SSH key pair or an application server. This preserves the
-runtime network-control signal while limiting unnecessary operational exposure.
+The AWS security policy should pass because there is no public SSH ingress, no
+public RDP ingress, and no public S3 ACL. The tagging policy should pass because
+every managed `aws_*` resource has local `Environment` and `Owner` tags.
 
-The EC2 instance profile attaches the intentionally administrative IAM role to
-the workload. Therefore the IAM and network findings can be analysed as an
-interacting risk chain.
+## Measurement Notes
+
+Record these outputs for each run:
+
+- Checkov finding count and severity distribution;
+- expected versus observed custom-policy pass/fail result;
+- normalized finding IDs;
+- pre-deployment score;
+- runtime/Prowler correspondence where deployed;
+- cleanup result and residual resource count.
+
+## Interpretation
+
+This is an edge case: the Terraform should be obviously risky to scanners, but
+the custom policy result should remain narrow and explainable. That lets the
+framework demonstrate that scanner severity and policy pass/fail status are
+related signals, not the same signal.

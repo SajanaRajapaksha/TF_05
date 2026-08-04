@@ -1,5 +1,6 @@
 {
   "repository_id": "TF-05",
+  "scenario": "critical-edge-case-with-controlled-policy-outcome",
   "trivy": {
     "enabled": false,
     "reason": "Trivy is not used in the current framework experiment."
@@ -8,102 +9,114 @@
     "primary_expected_failures": [
       {
         "ground_truth_id": "GT-001",
-        "check_id": "CKV_AWS_24"
-      },
-      {
-        "ground_truth_id": "GT-002",
-        "check_id": "CKV_AWS_260"
-      },
-      {
-        "ground_truth_id": "GT-003",
-        "check_id": "CKV_AWS_382"
+        "check_id": "CKV_AWS_130"
       },
       {
         "ground_truth_id": "GT-004",
-        "check_id": "CKV_AWS_88"
+        "check_id": "CKV_AWS_260"
       },
       {
-        "ground_truth_id": "GT-005",
-        "check_id": "CKV_AWS_145"
+        "ground_truth_id": "GT-004",
+        "check_id": "CKV_AWS_382"
       },
       {
         "ground_truth_id": "GT-006",
-        "check_id": "CKV_AWS_21"
+        "check_id": "CKV_AWS_145"
       },
       {
         "ground_truth_id": "GT-007",
-        "check_id": "CKV2_AWS_6"
+        "check_id": "CKV_AWS_21"
       },
       {
         "ground_truth_id": "GT-008",
-        "check_id": "CKV_AWS_18"
-      }
-    ],
-    "likely_iam_failures_to_verify_with_installed_version": [
+        "check_id": "CKV2_AWS_6"
+      },
       {
-        "ground_truth_id": "GT-010",
-        "check_id": "CKV_AWS_290"
+        "ground_truth_id": "GT-009",
+        "check_id": "CKV_AWS_18"
       },
       {
         "ground_truth_id": "GT-011",
-        "check_id": "CKV_AWS_355"
+        "check_id": "CKV_AWS_88"
+      },
+      {
+        "ground_truth_id": "GT-012",
+        "check_id": "CKV_AWS_79"
+      },
+      {
+        "ground_truth_id": "GT-013",
+        "check_id": "CKV_AWS_8"
+      },
+      {
+        "ground_truth_id": "GT-014",
+        "check_id": "CKV_AWS_126"
+      }
+    ],
+    "likely_critical_or_high_failures_to_verify_with_installed_version": [
+      {
+        "ground_truth_id": "GT-003",
+        "description": "Wide-open network ACL inbound/outbound traffic."
+      },
+      {
+        "ground_truth_id": "GT-010",
+        "check_ids": [
+          "CKV_AWS_290",
+          "CKV_AWS_355"
+        ]
       }
     ],
     "secondary_possible_failures": [
-      "CKV2_AWS_11",
       "CKV_AWS_19",
       "CKV_AWS_143",
       "CKV_AWS_144",
+      "CKV2_AWS_11",
       "CKV2_AWS_61",
       "CKV2_AWS_62"
     ]
   },
   "custom_policy": {
-    "primary_expected_failures": [
+    "expected_passed_policy_groups": [
       {
-        "ground_truth_id": "GT-001",
-        "policy_id": "CUSTOM_AWS_001"
+        "policy_file": "aws_security.rego",
+        "reason": "No CUSTOM_AWS_001, CUSTOM_AWS_002, or CUSTOM_AWS_003 violation is present."
       },
       {
-        "ground_truth_id": "GT-009",
-        "policy_id": "CUSTOM_TAG_001"
-      },
-      {
-        "ground_truth_id": "GT-009",
-        "policy_id": "CUSTOM_TAG_002"
+        "policy_file": "tagging.rego",
+        "reason": "Every aws_* resource block includes Environment and Owner tags directly in the resource."
       }
     ],
-    "known_applicability_observation": "The current tagging Rego evaluates all aws_* resource blocks and may flag non-taggable Terraform resources. Keep such findings outside the primary ground truth."
+    "expected_failed_policy_groups": [
+      {
+        "policy_file": "compliance.rego",
+        "policy_id": "CUSTOM_IAM_001",
+        "ground_truth_id": "GT-010",
+        "resource": "aws_iam_policy.administrative_shadow"
+      }
+    ],
+    "expected_result": "2 passed policy groups, 1 failed policy group"
   },
   "prowler": {
     "confirmed_or_named_checks": [
       {
-        "ground_truth_id": "GT-001",
-        "check_id": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22"
-      },
-      {
-        "ground_truth_id": "GT-005",
+        "ground_truth_id": "GT-006",
         "check_id": "s3_bucket_kms_encryption"
       },
       {
-        "ground_truth_id": "GT-008",
+        "ground_truth_id": "GT-009",
         "check_id": "s3_bucket_server_access_logging_enabled"
-      },
-      {
-        "ground_truth_ids": [
-          "GT-010",
-          "GT-011"
-        ],
-        "check_id": "iam_inline_policy_no_administrative_privileges"
       }
     ],
     "capture_installed_version_result_for": [
+      "GT-001",
       "GT-002",
       "GT-003",
       "GT-004",
-      "GT-006",
       "GT-007",
-      "OBS-001"
+      "GT-010",
+      "GT-011",
+      "GT-012",
+      "GT-013",
+      "GT-014"
     ]
   }
 }
