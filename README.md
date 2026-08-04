@@ -1,81 +1,67 @@
 # TF-05 - Critical Edge-Case Repository
 
 TF-05 is a deliberately worse Terraform repository for the MSc IaC Security
-Framework. It keeps the original **11 Terraform AWS resources**, but changes the
-scenario into a controlled edge case with many serious scanner findings and a
-precise custom-policy result:
+Framework. It now uses exactly **8 Terraform AWS resources** so the same number
+of findings has stronger per-resource impact in the score model.
 
-- `aws_security.rego`: expected pass
-- `tagging.rego`: expected pass
-- `compliance.rego`: expected fail
-
-The misconfigurations are intentionally chosen to remain Terraform-plan and
-AWS-apply viable. This repo avoids impossible combinations such as invalid S3
-ACL ownership-control conflicts or unsupported tags on non-taggable resources.
+The scenario is intentionally risky but still Terraform-plan/AWS-apply viable.
+The critical misconfigs are ordinary cloud anti-patterns, not invalid Terraform
+or AWS combinations.
 
 ## Resource Count
 
-TF-05 contains exactly **11 managed AWS resources**:
+TF-05 contains exactly **8 managed AWS resources**:
 
-1. `aws_vpc.main` - experiment VPC with DNS enabled.
+1. `aws_vpc.main` - experiment VPC.
 2. `aws_subnet.public` - public subnet with `map_public_ip_on_launch = true`.
-3. `aws_internet_gateway.main` - Internet gateway for the VPC.
-4. `aws_default_route_table.public` - default route table with `0.0.0.0/0` routed to the Internet gateway.
-5. `aws_network_acl.wide_open` - subnet NACL allowing all IPv4 ingress and egress.
-6. `aws_security_group.compound` - public HTTP/HTTPS ingress and unrestricted outbound traffic.
-7. `aws_s3_bucket.data` - weak S3 bucket without explicit KMS, versioning, logging, or bucket Public Access Block.
-8. `aws_iam_role.ec2_role` - EC2 trust role.
-9. `aws_iam_policy.administrative_shadow` - standalone wildcard administrative IAM policy.
-10. `aws_iam_instance_profile.ec2` - instance profile for the EC2 role.
-11. `aws_instance.compound` - public EC2 instance with weaker hardening controls.
+3. `aws_internet_gateway.main` - Internet gateway.
+4. `aws_default_route_table.public` - default route table with `0.0.0.0/0` to the Internet gateway.
+5. `aws_security_group.compound` - all TCP ports open to the Internet and unrestricted egress.
+6. `aws_s3_bucket.data` - weak S3 bucket without explicit KMS, versioning, logging, or Public Access Block.
+7. `aws_iam_policy.administrative_shadow` - wildcard administrative IAM policy.
+8. `aws_instance.compound` - public EC2 instance with weak metadata, storage, and monitoring controls.
 
 Data sources do not count toward the resource total.
 
-## Intentional Misconfigurations
+## Critical Misconfigurations
 
-The expected high-risk posture comes from these plan-valid weaknesses:
+The main critical/high signals are:
 
 | ID | Resource | Expected issue |
 |---|---|---|
 | GT-001 | `aws_subnet.public` | subnet auto-assigns public IPv4 addresses |
 | GT-002 | `aws_default_route_table.public` | default route to Internet gateway |
-| GT-003 | `aws_network_acl.wide_open` | all IPv4 ingress and egress allowed |
-| GT-004 | `aws_security_group.compound` | HTTP/HTTPS open to `0.0.0.0/0` and unrestricted egress |
-| GT-006 | `aws_s3_bucket.data` | no explicit customer-managed KMS default encryption |
-| GT-007 | `aws_s3_bucket.data` | S3 versioning not enabled |
-| GT-008 | `aws_s3_bucket.data` | no bucket-level Public Access Block resource |
-| GT-009 | `aws_s3_bucket.data` | S3 server access logging not enabled |
-| GT-010 | `aws_iam_policy.administrative_shadow` | `Action = "*"` and `Resource = "*"` |
-| GT-011 | `aws_instance.compound` | EC2 public IPv4 address explicitly assigned |
-| GT-012 | `aws_instance.compound` | IMDSv2 not required |
-| GT-013 | `aws_instance.compound` | root EBS encryption disabled |
-| GT-014 | `aws_instance.compound` | detailed monitoring disabled |
+| GT-003 | `aws_security_group.compound` | all TCP ports open to `0.0.0.0/0` |
+| GT-004 | `aws_security_group.compound` | public SSH on TCP/22 |
+| GT-005 | `aws_security_group.compound` | public RDP on TCP/3389 |
+| GT-006 | `aws_security_group.compound` | unrestricted egress |
+| GT-007 | `aws_s3_bucket.data` | no explicit customer-managed KMS default encryption |
+| GT-008 | `aws_s3_bucket.data` | S3 versioning not enabled |
+| GT-009 | `aws_s3_bucket.data` | no bucket-level Public Access Block resource |
+| GT-010 | `aws_s3_bucket.data` | S3 server access logging not enabled |
+| GT-011 | `aws_iam_policy.administrative_shadow` | `Action = "*"` and `Resource = "*"` |
+| GT-012 | `aws_instance.compound` | EC2 public IPv4 address |
+| GT-013 | `aws_instance.compound` | IMDSv2 not required |
+| GT-014 | `aws_instance.compound` | EC2 root EBS encryption disabled |
+| GT-015 | `aws_instance.compound` | detailed monitoring disabled |
 
 ## Expected Policy Result
 
-The custom Rego result should be **2 policy groups passed and 1 policy group
-failed**.
+Because this version is meant to score worse, the custom policy result is now:
 
 | Policy file | Expected result | Reason |
 |---|---|---|
-| `aws_security.rego` | PASS | no public SSH, no public RDP, and no public S3 ACL |
-| `tagging.rego` | PASS | every managed `aws_*` resource has local `Environment` and `Owner` tags |
+| `aws_security.rego` | FAIL | public SSH and RDP are exposed through `aws_security_group.compound` |
+| `tagging.rego` | PASS | all 8 managed `aws_*` resources include local `Environment` and `Owner` tags |
 | `compliance.rego` | FAIL | `aws_iam_policy.administrative_shadow` contains `Action = "*"` and `Resource = "*"` |
 
-The IAM policy is left as a standalone policy. That keeps the critical
-least-privilege policy failure without adding a non-taggable IAM attachment
-resource that would accidentally fail the tagging policy.
-
 ## Expected Scanner Findings
-
-Checkov is expected to report findings around public networking, unrestricted
-egress, weak S3 controls, wildcard IAM policy permissions, public EC2 exposure,
-IMDSv1 compatibility, unencrypted EC2 root storage, and disabled detailed
-monitoring.
 
 Representative expected Checkov IDs include:
 
 - `CKV_AWS_130`
+- `CKV_AWS_24`
+- `CKV_AWS_25`
 - `CKV_AWS_260`
 - `CKV_AWS_382`
 - `CKV_AWS_145`
@@ -93,21 +79,19 @@ Exact scanner IDs can vary by Checkov/Prowler version, so
 `evaluation/expected-findings.json` separates primary expected failures from
 version-dependent observations.
 
-## Secure Controls Retained
+## Why This Should Score Worse
 
-Even though this is intentionally bad, a few controls stay bounded so it remains
-a useful research fixture:
+The resource count is lower than before, but the number and severity of findings
+is higher. This increases risk density:
 
-- no public SSH ingress;
-- no public RDP ingress;
-- no public S3 ACL;
-- no SSH key pair;
-- no EC2 `user_data`;
-- small `t3.micro` instance by default;
-- 8 GiB gp3 root disk;
-- all managed resources tagged with `Environment` and `Owner`.
+- 8 resources instead of 11;
+- multiple critical network exposure findings;
+- one critical IAM least-privilege failure;
+- public EC2 reachability;
+- weak S3 controls;
+- weak EC2 metadata, encryption, and monitoring controls.
 
 ## Safety
 
-Use only in an isolated MSc research AWS account. The repo is intentionally
-insecure and should be destroyed after evidence collection.
+Use only in an isolated MSc research AWS account. This repository is
+intentionally insecure and should be destroyed after evidence collection.

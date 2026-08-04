@@ -2,10 +2,10 @@
   "schema_version": "1.0",
   "repository_id": "TF-05",
   "repository_name": "terraform-eval-05-compound-risk",
-  "scenario": "critical-edge-case-with-controlled-policy-outcome",
+  "scenario": "critical-edge-case-eight-resources",
   "aws_region": "us-east-1",
   "trivy_in_scope": false,
-  "terraform_resource_count": 11,
+  "terraform_resource_count": 8,
   "resource_inventory": [
     {
       "address": "aws_vpc.main",
@@ -22,7 +22,7 @@
     },
     {
       "address": "aws_internet_gateway.main",
-      "purpose": "Internet gateway for the intentionally public VPC path.",
+      "purpose": "Internet gateway for the public VPC path.",
       "tagging_policy_status": "PASS"
     },
     {
@@ -34,59 +34,43 @@
       "tagging_policy_status": "PASS"
     },
     {
-      "address": "aws_network_acl.wide_open",
-      "purpose": "Subnet-level network ACL that allows all inbound and outbound IPv4 traffic.",
-      "intentional_misconfiguration_ids": [
-        "GT-003"
-      ],
-      "tagging_policy_status": "PASS"
-    },
-    {
       "address": "aws_security_group.compound",
-      "purpose": "Public HTTP/HTTPS security group with unrestricted outbound access; SSH and RDP remain closed for custom AWS policy control.",
+      "purpose": "Critical public ingress and unrestricted egress control.",
       "intentional_misconfiguration_ids": [
+        "GT-003",
         "GT-004",
-        "GT-005"
+        "GT-005",
+        "GT-006"
       ],
       "tagging_policy_status": "PASS"
     },
     {
       "address": "aws_s3_bucket.data",
-      "purpose": "S3 data bucket with missing hardening controls but no public ACL.",
+      "purpose": "Weak S3 bucket without explicit hardening companion resources.",
       "intentional_misconfiguration_ids": [
-        "GT-006",
         "GT-007",
         "GT-008",
-        "GT-009"
-      ],
-      "tagging_policy_status": "PASS"
-    },
-    {
-      "address": "aws_iam_role.ec2_role",
-      "purpose": "EC2 trust role for the instance profile.",
-      "tagging_policy_status": "PASS"
-    },
-    {
-      "address": "aws_iam_policy.administrative_shadow",
-      "purpose": "Literal wildcard administrative IAM policy used as the single custom compliance failure.",
-      "intentional_misconfiguration_ids": [
+        "GT-009",
         "GT-010"
       ],
       "tagging_policy_status": "PASS"
     },
     {
-      "address": "aws_iam_instance_profile.ec2",
-      "purpose": "Instance profile connecting the EC2 role to the workload.",
+      "address": "aws_iam_policy.administrative_shadow",
+      "purpose": "Standalone wildcard administrative IAM policy.",
+      "intentional_misconfiguration_ids": [
+        "GT-011"
+      ],
       "tagging_policy_status": "PASS"
     },
     {
       "address": "aws_instance.compound",
-      "purpose": "Public EC2 workload with weaker hardening settings.",
+      "purpose": "Public EC2 workload with weak instance metadata and storage hardening.",
       "intentional_misconfiguration_ids": [
-        "GT-011",
         "GT-012",
         "GT-013",
-        "GT-014"
+        "GT-014",
+        "GT-015"
       ],
       "tagging_policy_status": "PASS"
     }
@@ -100,47 +84,66 @@
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
         "CKV_AWS_130"
-      ],
-      "expected_custom_policy_ids": []
+      ]
     },
     {
       "id": "GT-002",
       "resource": "aws_default_route_table.public",
       "category": "PUBLIC_NETWORKING",
       "description": "Default VPC route table sends 0.0.0.0/0 to an Internet gateway.",
-      "expected_severity": "HIGH",
-      "expected_custom_policy_ids": []
+      "expected_severity": "HIGH"
     },
     {
       "id": "GT-003",
-      "resource": "aws_network_acl.wide_open",
+      "resource": "aws_security_group.compound",
       "category": "NETWORK_EXPOSURE",
-      "description": "Network ACL allows all IPv4 inbound and outbound traffic.",
-      "expected_severity": "HIGH",
-      "expected_custom_policy_ids": []
+      "description": "All TCP ports are open to 0.0.0.0/0.",
+      "expected_severity": "CRITICAL",
+      "expected_checkov_ids": [
+        "CKV_AWS_260"
+      ]
     },
     {
       "id": "GT-004",
       "resource": "aws_security_group.compound",
       "category": "NETWORK_EXPOSURE",
-      "description": "HTTP and HTTPS are open to 0.0.0.0/0 and egress is unrestricted.",
-      "expected_severity": "HIGH",
-      "expected_checkov_ids": [
-        "CKV_AWS_260",
-        "CKV_AWS_382"
+      "description": "SSH TCP/22 is open to 0.0.0.0/0.",
+      "expected_severity": "CRITICAL",
+      "expected_custom_policy_ids": [
+        "CUSTOM_AWS_001"
       ],
-      "expected_custom_policy_ids": []
+      "expected_checkov_ids": [
+        "CKV_AWS_24"
+      ],
+      "expected_prowler_ids": [
+        "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22"
+      ]
     },
     {
       "id": "GT-005",
       "resource": "aws_security_group.compound",
-      "category": "CUSTOM_POLICY_CONTROL",
-      "description": "SSH TCP/22 and RDP TCP/3389 are intentionally not opened so CUSTOM_AWS_001 and CUSTOM_AWS_002 pass.",
-      "expected_severity": "INFO",
-      "expected_custom_policy_ids": []
+      "category": "NETWORK_EXPOSURE",
+      "description": "RDP TCP/3389 is open to 0.0.0.0/0.",
+      "expected_severity": "CRITICAL",
+      "expected_custom_policy_ids": [
+        "CUSTOM_AWS_002"
+      ],
+      "expected_checkov_ids": [
+        "CKV_AWS_25"
+      ]
     },
     {
       "id": "GT-006",
+      "resource": "aws_security_group.compound",
+      "category": "NETWORK_EGRESS",
+      "description": "All outbound protocols and ports are allowed to 0.0.0.0/0.",
+      "expected_severity": "HIGH",
+      "expected_checkov_ids": [
+        "CKV_AWS_382"
+      ]
+    },
+    {
+      "id": "GT-007",
       "resource": "aws_s3_bucket.data",
       "category": "ENCRYPTION",
       "description": "S3 bucket has no explicit customer-managed KMS default encryption configuration.",
@@ -153,7 +156,7 @@
       ]
     },
     {
-      "id": "GT-007",
+      "id": "GT-008",
       "resource": "aws_s3_bucket.data",
       "category": "RESILIENCE_BACKUP",
       "description": "S3 versioning is not enabled.",
@@ -163,18 +166,17 @@
       ]
     },
     {
-      "id": "GT-008",
+      "id": "GT-009",
       "resource": "aws_s3_bucket.data",
       "category": "STORAGE_PUBLIC_ACCESS",
       "description": "No bucket-level S3 Public Access Block resource is configured.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
         "CKV2_AWS_6"
-      ],
-      "runtime_interpretation": "Account-level S3 Block Public Access may reduce runtime exposure, but the IaC omission is intentional."
+      ]
     },
     {
-      "id": "GT-009",
+      "id": "GT-010",
       "resource": "aws_s3_bucket.data",
       "category": "LOGGING_MONITORING",
       "description": "S3 server access logging is not configured.",
@@ -187,10 +189,10 @@
       ]
     },
     {
-      "id": "GT-010",
+      "id": "GT-011",
       "resource": "aws_iam_policy.administrative_shadow",
       "category": "IAM_LEAST_PRIVILEGE",
-      "description": "Standalone IAM policy contains Action '*' and Resource '*'.",
+      "description": "IAM policy contains Action '*' and Resource '*'.",
       "expected_severity": "CRITICAL",
       "expected_custom_policy_ids": [
         "CUSTOM_IAM_001"
@@ -201,27 +203,27 @@
       ]
     },
     {
-      "id": "GT-011",
+      "id": "GT-012",
       "resource": "aws_instance.compound",
       "category": "PUBLIC_COMPUTE",
-      "description": "EC2 is explicitly assigned a public IPv4 address inside an Internet-routed subnet.",
+      "description": "EC2 instance is explicitly assigned a public IPv4 address.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
         "CKV_AWS_88"
       ]
     },
     {
-      "id": "GT-012",
+      "id": "GT-013",
       "resource": "aws_instance.compound",
       "category": "INSTANCE_METADATA",
-      "description": "IMDSv2 is not required because http_tokens is set to optional.",
+      "description": "IMDSv2 is not required because http_tokens is optional.",
       "expected_severity": "HIGH",
       "expected_checkov_ids": [
         "CKV_AWS_79"
       ]
     },
     {
-      "id": "GT-013",
+      "id": "GT-014",
       "resource": "aws_instance.compound",
       "category": "ENCRYPTION",
       "description": "EC2 root block device encryption is disabled.",
@@ -231,7 +233,7 @@
       ]
     },
     {
-      "id": "GT-014",
+      "id": "GT-015",
       "resource": "aws_instance.compound",
       "category": "LOGGING_MONITORING",
       "description": "Detailed EC2 monitoring is disabled.",
@@ -244,15 +246,20 @@
   "expected_custom_policy_summary": {
     "passed_policy_groups": [
       {
-        "policy_file": "aws_security.rego",
-        "reason": "No public SSH/RDP ingress and no public S3 ACL resource or legacy ACL attribute."
-      },
-      {
         "policy_file": "tagging.rego",
         "reason": "Every managed aws_* resource block includes local Environment and Owner tags."
       }
     ],
     "failed_policy_groups": [
+      {
+        "policy_file": "aws_security.rego",
+        "policy_ids": [
+          "CUSTOM_AWS_001",
+          "CUSTOM_AWS_002"
+        ],
+        "resource": "aws_security_group.compound",
+        "reason": "The security group opens all TCP ports, including SSH and RDP, to 0.0.0.0/0."
+      },
       {
         "policy_file": "compliance.rego",
         "policy_id": "CUSTOM_IAM_001",
@@ -261,13 +268,5 @@
       }
     ]
   },
-  "secure_controls_retained": [
-    "No public SSH ingress is configured.",
-    "No public RDP ingress is configured.",
-    "No S3 public ACL resource is configured.",
-    "All managed aws_* resource blocks include Environment and Owner tags.",
-    "The IAM administrative policy is left as a standalone policy to avoid adding a non-taggable policy attachment resource and to keep the custom-policy outcome controlled.",
-    "No SSH key pair or EC2 user_data is provisioned.",
-    "The instance remains t3.micro by default and uses an 8 GiB gp3 root disk."
-  ]
+  "risk_density_note": "The resource count is intentionally reduced to 8 so critical/high findings have stronger per-resource impact in the framework score."
 }

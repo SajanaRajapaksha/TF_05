@@ -1,6 +1,6 @@
 {
   "repository_id": "TF-05",
-  "scenario": "critical-edge-case-with-controlled-policy-outcome",
+  "scenario": "critical-edge-case-eight-resources",
   "trivy": {
     "enabled": false,
     "reason": "Trivy is not used in the current framework experiment."
@@ -13,52 +13,56 @@
       },
       {
         "ground_truth_id": "GT-004",
+        "check_id": "CKV_AWS_24"
+      },
+      {
+        "ground_truth_id": "GT-005",
+        "check_id": "CKV_AWS_25"
+      },
+      {
+        "ground_truth_id": "GT-003",
         "check_id": "CKV_AWS_260"
       },
       {
-        "ground_truth_id": "GT-004",
+        "ground_truth_id": "GT-006",
         "check_id": "CKV_AWS_382"
       },
       {
-        "ground_truth_id": "GT-006",
+        "ground_truth_id": "GT-007",
         "check_id": "CKV_AWS_145"
       },
       {
-        "ground_truth_id": "GT-007",
+        "ground_truth_id": "GT-008",
         "check_id": "CKV_AWS_21"
       },
       {
-        "ground_truth_id": "GT-008",
+        "ground_truth_id": "GT-009",
         "check_id": "CKV2_AWS_6"
       },
       {
-        "ground_truth_id": "GT-009",
+        "ground_truth_id": "GT-010",
         "check_id": "CKV_AWS_18"
       },
       {
-        "ground_truth_id": "GT-011",
+        "ground_truth_id": "GT-012",
         "check_id": "CKV_AWS_88"
       },
       {
-        "ground_truth_id": "GT-012",
+        "ground_truth_id": "GT-013",
         "check_id": "CKV_AWS_79"
       },
       {
-        "ground_truth_id": "GT-013",
+        "ground_truth_id": "GT-014",
         "check_id": "CKV_AWS_8"
       },
       {
-        "ground_truth_id": "GT-014",
+        "ground_truth_id": "GT-015",
         "check_id": "CKV_AWS_126"
       }
     ],
     "likely_critical_or_high_failures_to_verify_with_installed_version": [
       {
-        "ground_truth_id": "GT-003",
-        "description": "Wide-open network ACL inbound/outbound traffic."
-      },
-      {
-        "ground_truth_id": "GT-010",
+        "ground_truth_id": "GT-011",
         "check_ids": [
           "CKV_AWS_290",
           "CKV_AWS_355"
@@ -77,32 +81,44 @@
   "custom_policy": {
     "expected_passed_policy_groups": [
       {
-        "policy_file": "aws_security.rego",
-        "reason": "No CUSTOM_AWS_001, CUSTOM_AWS_002, or CUSTOM_AWS_003 violation is present."
-      },
-      {
         "policy_file": "tagging.rego",
-        "reason": "Every aws_* resource block includes Environment and Owner tags directly in the resource."
+        "reason": "All eight managed aws_* resources include Environment and Owner tags directly."
       }
     ],
     "expected_failed_policy_groups": [
       {
+        "policy_file": "aws_security.rego",
+        "policy_ids": [
+          "CUSTOM_AWS_001",
+          "CUSTOM_AWS_002"
+        ],
+        "ground_truth_ids": [
+          "GT-004",
+          "GT-005"
+        ],
+        "resource": "aws_security_group.compound"
+      },
+      {
         "policy_file": "compliance.rego",
         "policy_id": "CUSTOM_IAM_001",
-        "ground_truth_id": "GT-010",
+        "ground_truth_id": "GT-011",
         "resource": "aws_iam_policy.administrative_shadow"
       }
     ],
-    "expected_result": "2 passed policy groups, 1 failed policy group"
+    "expected_result": "1 passed policy group, 2 failed policy groups"
   },
   "prowler": {
     "confirmed_or_named_checks": [
       {
-        "ground_truth_id": "GT-006",
+        "ground_truth_id": "GT-004",
+        "check_id": "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22"
+      },
+      {
+        "ground_truth_id": "GT-007",
         "check_id": "s3_bucket_kms_encryption"
       },
       {
-        "ground_truth_id": "GT-009",
+        "ground_truth_id": "GT-010",
         "check_id": "s3_bucket_server_access_logging_enabled"
       }
     ],
@@ -110,13 +126,15 @@
       "GT-001",
       "GT-002",
       "GT-003",
-      "GT-004",
-      "GT-007",
-      "GT-010",
+      "GT-005",
+      "GT-006",
+      "GT-008",
+      "GT-009",
       "GT-011",
       "GT-012",
       "GT-013",
-      "GT-014"
+      "GT-014",
+      "GT-015"
     ]
   }
 }

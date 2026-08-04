@@ -28,11 +28,6 @@ output "s3_bucket_name" {
   value       = aws_s3_bucket.data.bucket
 }
 
-output "iam_role_name" {
-  description = "EC2 IAM role used by TF-05."
-  value       = aws_iam_role.ec2_role.name
-}
-
 output "iam_policy_arn" {
   description = "Wildcard administrative IAM policy expected to fail the compliance Rego policy."
   value       = aws_iam_policy.administrative_shadow.arn
@@ -40,5 +35,5 @@ output "iam_policy_arn" {
 
 output "expected_custom_policy_result" {
   description = "Expected custom policy outcome for TF-05."
-  value       = "2 policy groups pass: aws_security and tagging. 1 policy group fails: compliance/CUSTOM_IAM_001."
+  value       = "Critical edge case: aws_security and compliance fail; tagging passes."
 }

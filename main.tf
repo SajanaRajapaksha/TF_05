@@ -30,11 +30,11 @@ data "aws_ami" "amazon_linux_2023" {
 }
 
 locals {
-  bucket_name = "${var.name_prefix}-${data.aws_caller_identity.current.account_id}-edge-data"
+  bucket_name = "${var.name_prefix}-${data.aws_caller_identity.current.account_id}-critical"
 }
 
 # =============================================================================
-# NETWORK - PLAN-VALID PUBLIC EDGE CASE
+# NETWORK - SMALL RESOURCE COUNT, HIGH RISK DENSITY
 # =============================================================================
 resource "aws_vpc" "main" {
   cidr_block           = "10.55.0.0/16"
@@ -94,62 +94,26 @@ resource "aws_default_route_table" "public" {
   }
 }
 
-resource "aws_network_acl" "wide_open" {
-  vpc_id     = aws_vpc.main.id
-  subnet_ids = [aws_subnet.public.id]
-
-  ingress {
-    rule_no    = 100
-    protocol   = "-1"
-    action     = "allow"
-    cidr_block = "0.0.0.0/0"
-    from_port  = 0
-    to_port    = 0
-  }
-
-  egress {
-    rule_no    = 100
-    protocol   = "-1"
-    action     = "allow"
-    cidr_block = "0.0.0.0/0"
-    from_port  = 0
-    to_port    = 0
-  }
-
-  tags = {
-    Name        = "${var.name_prefix}-wide-open-nacl"
-    Environment = var.environment
-    Owner       = var.owner
-    Experiment  = "CriticalEdgeCase"
-    Scenario    = "TF-05"
-  }
-}
-
-# Public HTTP/HTTPS and unrestricted egress are deliberate, but SSH/RDP are not
-# opened so the custom AWS Rego group stays in the expected pass state.
+# INTENTIONAL CRITICAL EDGE CASE:
+# - SSH/22 open to the Internet
+# - RDP/3389 open to the Internet
+# - every TCP port open to the Internet
+# - unrestricted outbound traffic
 resource "aws_security_group" "compound" {
   name_prefix = "${var.name_prefix}-sg-"
   description = "TF-05 critical edge-case security group"
   vpc_id      = aws_vpc.main.id
 
   ingress {
-    description = "INTENTIONAL GT-003 - HTTP open to the Internet"
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  ingress {
-    description = "INTENTIONAL GT-004 - HTTPS open to the Internet"
-    from_port   = 443
-    to_port     = 443
+    description = "INTENTIONAL GT-003 - all TCP ports open to the Internet, including SSH and RDP"
+    from_port   = 0
+    to_port     = 65535
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
   egress {
-    description = "INTENTIONAL GT-005 - unrestricted outbound traffic"
+    description = "INTENTIONAL GT-004 - unrestricted outbound traffic"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
@@ -187,37 +151,11 @@ resource "aws_s3_bucket" "data" {
 }
 
 # =============================================================================
-# IAM - THE ONLY INTENTIONAL CUSTOM POLICY FAILURE
+# IAM - STANDALONE CRITICAL POLICY MISCONFIGURATION
 # =============================================================================
-resource "aws_iam_role" "ec2_role" {
-  name = "${var.name_prefix}-ec2-role"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "AllowEc2AssumeRole"
-        Effect = "Allow"
-        Principal = {
-          Service = "ec2.amazonaws.com"
-        }
-        Action = "sts:AssumeRole"
-      }
-    ]
-  })
-
-  tags = {
-    Name        = "${var.name_prefix}-ec2-role"
-    Environment = var.environment
-    Owner       = var.owner
-    Experiment  = "CriticalEdgeCase"
-    Scenario    = "TF-05"
-  }
-}
-
 resource "aws_iam_policy" "administrative_shadow" {
   name        = "${var.name_prefix}-administrative-shadow"
-  description = "INTENTIONAL GT-011 - wildcard administrative policy for edge-case policy validation"
+  description = "INTENTIONAL GT-009 - wildcard administrative policy for critical-risk scoring"
 
   policy = <<POLICY
 {
@@ -242,19 +180,6 @@ POLICY
   }
 }
 
-resource "aws_iam_instance_profile" "ec2" {
-  name = "${var.name_prefix}-instance-profile"
-  role = aws_iam_role.ec2_role.name
-
-  tags = {
-    Name        = "${var.name_prefix}-instance-profile"
-    Environment = var.environment
-    Owner       = var.owner
-    Experiment  = "CriticalEdgeCase"
-    Scenario    = "TF-05"
-  }
-}
-
 # =============================================================================
 # EC2 - PUBLIC INSTANCE WITH DECREASED HARDENING
 # =============================================================================
@@ -263,7 +188,6 @@ resource "aws_instance" "compound" {
   instance_type               = var.instance_type
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.compound.id]
-  iam_instance_profile        = aws_iam_instance_profile.ec2.name
   associate_public_ip_address = true
   monitoring                  = false
 
@@ -294,7 +218,6 @@ resource "aws_instance" "compound" {
   }
 
   depends_on = [
-    aws_default_route_table.public,
-    aws_network_acl.wide_open
+    aws_default_route_table.public
   ]
 }

@@ -6,10 +6,12 @@ Use this file as the structure for the Chapter 6 critical edge-case write-up.
 
 Capture snippets showing:
 
+- exactly 8 `aws_*` resource blocks;
 - `aws_subnet.public` with automatic public IPv4 assignment;
 - `aws_default_route_table.public` routing `0.0.0.0/0` to the Internet gateway;
-- `aws_network_acl.wide_open` allowing all IPv4 ingress and egress;
-- `aws_security_group.compound` allowing public HTTP/HTTPS but not SSH/RDP;
+- `aws_security_group.compound` allowing all TCP ports from `0.0.0.0/0`;
+- public SSH and RDP exposure;
+- unrestricted outbound security-group traffic;
 - `aws_s3_bucket.data` without explicit KMS, versioning, logging, or Public Access Block resources;
 - `aws_iam_policy.administrative_shadow` with `Action = "*"` and `Resource = "*"`;
 - `aws_instance.compound` with public IP, optional IMDSv2, unencrypted root disk, and monitoring disabled;
@@ -32,7 +34,7 @@ Expected policy-group result:
 
 | Policy group | Expected | Evidence |
 |---|---|---|
-| AWS security | PASS | no public SSH/RDP/S3 ACL |
+| AWS security | FAIL | public SSH and public RDP |
 | Tagging | PASS | all `aws_*` resources have `Environment` and `Owner` tags |
 | Compliance | FAIL | wildcard IAM policy on `aws_iam_policy.administrative_shadow` |
 
@@ -56,19 +58,20 @@ Suggested table:
 
 | Ground truth | Terraform | Checkov | Rego | Prowler | Classification |
 |---|---|---|---|---|---|
-| GT-010 | FAIL | VERIFY | FAIL | VERIFY | STATIC_POLICY_CONFIRMED |
-| GT-011 | FAIL | FAIL | N/A | VERIFY | STATIC_AND_RUNTIME |
+| GT-004 | FAIL | FAIL | FAIL | VERIFY | STATIC_POLICY_CONFIRMED |
+| GT-005 | FAIL | FAIL | FAIL | VERIFY | STATIC_POLICY_CONFIRMED |
+| GT-011 | FAIL | VERIFY | FAIL | VERIFY | STATIC_POLICY_CONFIRMED |
 
 Fill the remaining rows with actual experiment outputs.
 
 ## Step 6 - Edge-Case Interpretation
 
-Explain why this repo is intentionally awkward for the framework:
+Explain why this should produce worse risk than the previous TF-05 version:
 
-1. Scanner posture is severe because network, S3, IAM, and EC2 weaknesses coexist.
-2. Custom policy posture is narrow because only compliance should fail.
-3. Tagging is clean despite the repo being insecure.
-4. AWS security Rego passes because the risky network design avoids its specific SSH/RDP/S3-ACL rules.
+1. Resource count is reduced from 11 to 8.
+2. Public SSH and RDP create direct custom AWS policy failures.
+3. Wildcard IAM permissions create a critical compliance policy failure.
+4. EC2 and S3 add additional high-risk scanner findings.
 
 ## Step 7 - Cleanup
 

@@ -2,13 +2,12 @@
 
 ## Research Question
 
-Can the framework handle a deliberately worse Terraform repository where many
-critical or high-impact IaC weaknesses exist, while custom policy validation is
-controlled to exactly **2 passed policy groups** and **1 failed policy group**?
+Can the framework classify a compact Terraform repository as high or critical
+risk when only 8 resources create many severe findings?
 
 ## Resource Inventory
 
-The scenario keeps **11 AWS resources**:
+The scenario keeps **8 AWS resources**:
 
 | # | Resource | Security role in scenario |
 |---|---|---|
@@ -16,22 +15,20 @@ The scenario keeps **11 AWS resources**:
 | 2 | `aws_subnet.public` | public-IP-on-launch subnet |
 | 3 | `aws_internet_gateway.main` | Internet path |
 | 4 | `aws_default_route_table.public` | default route to Internet |
-| 5 | `aws_network_acl.wide_open` | all IPv4 ingress/egress |
-| 6 | `aws_security_group.compound` | public HTTP/HTTPS and all egress |
-| 7 | `aws_s3_bucket.data` | missing S3 hardening controls |
-| 8 | `aws_iam_role.ec2_role` | EC2 trust role |
-| 9 | `aws_iam_policy.administrative_shadow` | wildcard admin policy |
-| 10 | `aws_iam_instance_profile.ec2` | EC2 profile |
-| 11 | `aws_instance.compound` | public instance with reduced hardening |
+| 5 | `aws_security_group.compound` | public SSH/RDP/all TCP and unrestricted egress |
+| 6 | `aws_s3_bucket.data` | missing S3 hardening controls |
+| 7 | `aws_iam_policy.administrative_shadow` | wildcard admin policy |
+| 8 | `aws_instance.compound` | public instance with reduced hardening |
 
 ## Expected Misconfigurations
 
 Primary expected misconfigurations:
 
-- public subnet auto-assigns IPv4 addresses;
+- subnet auto-assigns public IPv4 addresses;
 - default route table sends traffic to an Internet gateway;
-- network ACL allows all inbound and outbound IPv4 traffic;
-- security group allows public HTTP/HTTPS and unrestricted egress;
+- security group allows all TCP ports from `0.0.0.0/0`;
+- SSH and RDP are publicly reachable;
+- security group allows unrestricted outbound traffic;
 - S3 bucket lacks explicit KMS encryption, versioning, Public Access Block, and server access logging;
 - IAM policy grants `Action = "*"` and `Resource = "*"`;
 - EC2 instance has a public IPv4 address, optional IMDSv2, unencrypted root EBS, and disabled detailed monitoring.
@@ -40,16 +37,18 @@ Primary expected misconfigurations:
 
 Expected custom policy result:
 
-- PASS: `aws_security.rego`
+- FAIL: `aws_security.rego`
 - PASS: `tagging.rego`
 - FAIL: `compliance.rego`
 
-The failure should map to `CUSTOM_IAM_001` on
-`aws_iam_policy.administrative_shadow`.
+Expected policy IDs:
 
-The AWS security policy should pass because there is no public SSH ingress, no
-public RDP ingress, and no public S3 ACL. The tagging policy should pass because
-every managed `aws_*` resource has local `Environment` and `Owner` tags.
+- `CUSTOM_AWS_001` for public SSH;
+- `CUSTOM_AWS_002` for public RDP;
+- `CUSTOM_IAM_001` for wildcard IAM administrator policy.
+
+`CUSTOM_TAG_001` and `CUSTOM_TAG_002` should pass because every managed
+`aws_*` resource has local `Environment` and `Owner` tags.
 
 ## Measurement Notes
 
@@ -64,7 +63,6 @@ Record these outputs for each run:
 
 ## Interpretation
 
-This is an edge case: the Terraform should be obviously risky to scanners, but
-the custom policy result should remain narrow and explainable. That lets the
-framework demonstrate that scanner severity and policy pass/fail status are
-related signals, not the same signal.
+This is intentionally a dense critical edge case. It should not look moderate:
+the resource count is small, while the number of critical/high misconfigurations
+is high.
